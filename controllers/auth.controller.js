@@ -73,7 +73,7 @@ const handleLogin = async (req, res) => {
 
     await User.updateOne(
       { _id: matchUser._id },
-      { $set: { lastLogin: new Date() } },
+      { $set: { lastLogin: new Date() }, $inc: { loginCount: 1 } },
     );
 
     if (matchUser.isFirstLogin) {

@@ -80,6 +80,10 @@ const UserSchema = new Schema(
       type: Boolean,
       default: true,
     },
+    loginCount: {
+      type: Number,
+      default: 0,
+    },
     devices: [
       {
         deviceId: { type: String, required: true },
