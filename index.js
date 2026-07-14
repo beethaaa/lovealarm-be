@@ -48,6 +48,7 @@ app.use(
 );
 app.use("/api/users", require("./routers/api/user.route.js"));
 app.use("/api/couples", require("./routers/api/couple.route.js"));
+app.use("/api/moments", require("./routers/api/moment.route.js"));
 app.use(
   "/api/couple-milestones",
   require("./routers/api/coupleMilestone.route.js"),

@@ -1877,6 +1877,123 @@
         ]
       }
     },
+    "/api/moments/": {
+      "post": {
+        "tags": [
+          "Moments"
+        ],
+        "summary": "Upload and share a new moment with your partner",
+        "description": "",
+        "responses": {
+          "201": {
+            "description": "Created"
+          },
+          "400": {
+            "description": "Bad Request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "image": {
+                    "type": "string",
+                    "format": "binary",
+                    "description": "Moment selfie image file"
+                  },
+                  "caption": {
+                    "type": "string",
+                    "example": "Meet a lovely puppy"
+                  }
+                },
+                "required": [
+                  "image"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/moments/current": {
+      "get": {
+        "tags": [
+          "Moments"
+        ],
+        "summary": "Get moments of the couple in the current hour slot",
+        "description": "",
+        "parameters": [
+          {
+            "name": "startOfHour",
+            "in": "query",
+            "description": "Start of local hour (ISO Date String)",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "endOfHour",
+            "in": "query",
+            "description": "End of local hour (ISO Date String)",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad Request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/moments/history": {
+      "get": {
+        "tags": [
+          "Moments"
+        ],
+        "summary": "Get all moments history of the couple",
+        "description": "",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad Request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
     "/api/couple-milestones/": {
       "get": {
         "tags": [
