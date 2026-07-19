@@ -1,6 +1,8 @@
 const { serverErrorMessageRes } = require("../helpers/serverErrorMessage");
 const Session = require("../models/Session");
 const AnalyticsEvent = require("../models/AnalyticsEvent");
+const User = require("../models/User");
+const { ROLE } = require("../constraints/role");
 
 // POST /api/analytics/session
 const startOrEndSession = async (req, res) => {
@@ -205,27 +207,116 @@ const getAnalyticsStats = async (req, res) => {
       { $sort: { date: 1 } },
     ]);
 
+    // 5. User-level event statistics
+    const userEventsStats = await Session.aggregate([
+      matchStage,
+      {
+        $group: {
+          _id: "$userId",
+          totalSessions: { $sum: 1 },
+          totalEvents: { $sum: "$totalEvents" },
+          avgEventsPerSession: { $avg: "$totalEvents" },
+          totalDuration: { $sum: "$duration" },
+          avgDurationPerSession: { $avg: "$duration" },
+        },
+      },
+      {
+        $lookup: {
+          from: "users",
+          localField: "_id",
+          foreignField: "_id",
+          as: "userInfo",
+        },
+      },
+      { $unwind: { path: "$userInfo", preserveNullAndEmptyArrays: true } },
+      {
+        $project: {
+          userId: "$_id",
+          _id: 0,
+          email: "$userInfo.email",
+          name: "$userInfo.profile.name",
+          totalSessions: 1,
+          totalEvents: 1,
+          avgEventsPerSession: { $round: ["$avgEventsPerSession", 1] },
+          totalDuration: 1,
+          avgDurationPerSession: { $round: ["$avgDurationPerSession", 1] },
+        },
+      },
+      { $sort: { totalEvents: -1 } }
+    ]);
+
+    // Top 5 users with most events
+    const top5UsersByEvents = userEventsStats.slice(0, 5);
+
+    // 6. Most visited screens (top 5)
+    const topScreens = await AnalyticsEvent.aggregate([
+      { $match: { receivedAt: { $gte: fromDate, $lte: toDate } } },
+      { $unwind: "$events" },
+      { $match: { "events.type": "screen_view" } },
+      { $group: { _id: "$events.screen", count: { $sum: 1 } } },
+      { $sort: { count: -1 } },
+      { $limit: 5 },
+      { $project: { screen: "$_id", count: 1, _id: 0 } },
+    ]);
+
+    // 7. Most clicked targets (top 5)
+    const topTargets = await AnalyticsEvent.aggregate([
+      { $match: { receivedAt: { $gte: fromDate, $lte: toDate } } },
+      { $unwind: "$events" },
+      { $match: { "events.type": "tap" } },
+      { $group: { _id: { screen: "$events.screen", target: "$events.target" }, count: { $sum: 1 } } },
+      { $sort: { count: -1 } },
+      { $limit: 5 },
+      { $project: { screen: "$_id.screen", target: "$_id.target", count: 1, _id: 0 } },
+    ]);
+
+    // 8. Registered users list (USER role only)
+    const registeredUsers = await User.find({ roleKey: ROLE.USER.key })
+      .select("email profile.name active avatarUrl createdAt")
+      .sort({ createdAt: -1 })
+      .lean();
+
+    // 9. Total custom uploaded avatars count
+    const defaultAvatar = "https://i.pinimg.com/474x/52/17/11/5217111bf01e03621b31bfd2abbdbb6a.jpg?nii=t";
+    const totalUploadedAvatars = await User.countDocuments({
+      roleKey: ROLE.USER.key,
+      avatarUrl: { $ne: defaultAvatar },
+    });
+
+    const activeUsersInPeriod = await Session.distinct("userId", {
+      startTime: { $gte: fromDate, $lte: toDate }
+    });
+
     return res.status(200).json({
       success: true,
       period: {
         from: fromDate.toISOString().split("T")[0],
         to: toDate.toISOString().split("T")[0],
       },
-      overview: overview[0] || {
-        totalSessions: 0,
-        totalUsers: 0,
-        avgSessionDuration: 0,
-        avgEventsPerSession: 0,
-        eventBreakdown: { screen_view: 0, tap: 0, scroll: 0, text_input: 0 },
+      overview: {
+        ...(overview[0] || {
+          totalSessions: 0,
+          totalUsers: 0,
+          avgSessionDuration: 0,
+          avgEventsPerSession: 0,
+          eventBreakdown: { screen_view: 0, tap: 0, scroll: 0, text_input: 0 },
+        }),
+        totalUploadedAvatars,
       },
       activeUsers: {
         dau: dauResult.length,
         wau: wauResult.length,
         mau: mauResult.length,
+        activeInPeriod: activeUsersInPeriod.length,
         avgDailyTimePerUser: avgDailyTime[0]
           ? Math.round(avgDailyTime[0].avgDailyTimePerUser * 10) / 10
           : 0,
       },
+      topScreens,
+      topTargets,
+      top5UsersByEvents,
+      userEventsStats,
+      registeredUsers,
       dailyTrend,
     });
   } catch (error) {
