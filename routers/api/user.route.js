@@ -10,6 +10,7 @@ const {
   getCurrentlyLoggedInUser,
   getUserById,
   updateInitialUserProfile,
+  updateUserStatus,
 } = require("../../controllers/user.controller");
 const verifyRoles = require("../../middlewares/roleMiddleware");
 const { ROLE } = require("../../constraints/role");
@@ -335,6 +336,14 @@ router.route("/vip").put(
   } */
   updateVip,
 );
+router.route("/status/:id").put(
+  // #swagger.tags = ['Users']
+  // #swagger.summary = 'Toggle user active status (admin only)'
+  // #swagger.security = [{ "bearerAuth": [] }]
+  verifyRoles(ROLE.ADMIN),
+  updateUserStatus
+);
+
 router.route("/:id").delete(
   // #swagger.tags = ['Users']
   // #swagger.summary = 'Delete a user by ID'
@@ -342,4 +351,5 @@ router.route("/:id").delete(
   verifyRoles(ROLE.ADMIN),
   deleteUser,
 );
+
 module.exports = router;
