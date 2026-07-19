@@ -1,3 +1,4 @@
+const mongoose = require("mongoose");
 const { ROLE } = require("../constraints/role");
 const { serverErrorMessageRes } = require("../helpers/serverErrorMessage");
 const User = require("../models/User");
@@ -123,24 +124,21 @@ const getStatisticByUserNumber = async (req, res) => {
   }
 };
 
-// GET /api/statistics/analytics?from=2026-07-01&to=2026-07-31
-const getAnalyticsStats = async (req, res) => {
+// GET /api/statistics/overview?from=2026-07-01&to=2026-07-31
+const getOverviewStats = async (req, res) => {
   try {
     const { from, to } = req.query;
-
     const fromDate = from ? new Date(from) : new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
     const toDate = to ? new Date(to) : new Date();
-    // Set toDate to end of day
     toDate.setHours(23, 59, 59, 999);
 
     const matchStage = {
       $match: {
         startTime: { $gte: fromDate, $lte: toDate },
-        duration: { $ne: null }, // only completed sessions
+        duration: { $ne: null },
       },
     };
 
-    // 1. Overview stats
     const overview = await Session.aggregate([
       matchStage,
       {
@@ -173,7 +171,6 @@ const getAnalyticsStats = async (req, res) => {
       },
     ]);
 
-    // 2. Active users (DAU/WAU/MAU)
     const now = new Date();
     const dayAgo = new Date(now - 24 * 60 * 60 * 1000);
     const weekAgo = new Date(now - 7 * 24 * 60 * 60 * 1000);
@@ -185,15 +182,12 @@ const getAnalyticsStats = async (req, res) => {
       Session.distinct("userId", { startTime: { $gte: monthAgo } }),
     ]);
 
-    // 3. Average daily time per active user
     const avgDailyTime = await Session.aggregate([
       matchStage,
       {
         $group: {
           _id: {
-            date: {
-              $dateToString: { format: "%Y-%m-%d", date: "$startTime" },
-            },
+            date: { $dateToString: { format: "%Y-%m-%d", date: "$startTime" } },
             userId: "$userId",
           },
           dailyDuration: { $sum: "$duration" },
@@ -207,34 +201,124 @@ const getAnalyticsStats = async (req, res) => {
       },
     ]);
 
-    // 4. Daily trend
-    const dailyTrend = await Session.aggregate([
-      matchStage,
-      {
-        $group: {
-          _id: {
-            $dateToString: { format: "%Y-%m-%d", date: "$startTime" },
-          },
-          sessions: { $sum: 1 },
-          activeUsers: { $addToSet: "$userId" },
-          avgDuration: { $avg: "$duration" },
-          avgEvents: { $avg: "$totalEvents" },
-        },
+    const defaultAvatar = "https://i.pinimg.com/474x/52/17/11/5217111bf01e03621b31bfd2abbdbb6a.jpg?nii=t";
+    const totalUploadedAvatars = await User.countDocuments({
+      roleKey: ROLE.USER.key,
+      avatarUrl: { $ne: defaultAvatar },
+    });
+
+    const activeUsersInPeriod = await Session.distinct("userId", {
+      startTime: { $gte: fromDate, $lte: toDate }
+    });
+
+    return res.status(200).json({
+      success: true,
+      period: {
+        from: fromDate.toISOString().split("T")[0],
+        to: toDate.toISOString().split("T")[0],
       },
-      {
-        $project: {
-          _id: 0,
-          date: "$_id",
-          sessions: 1,
-          activeUsers: { $size: "$activeUsers" },
-          avgDuration: { $round: ["$avgDuration", 1] },
-          avgEvents: { $round: ["$avgEvents", 1] },
-        },
+      overview: {
+        ...(overview[0] || {
+          totalSessions: 0,
+          totalUsers: 0,
+          avgSessionDuration: 0,
+          avgEventsPerSession: 0,
+          eventBreakdown: { screen_view: 0, tap: 0, scroll: 0, text_input: 0 },
+        }),
+        totalUploadedAvatars,
       },
-      { $sort: { date: 1 } },
+      activeUsers: {
+        dau: dauResult.length,
+        wau: wauResult.length,
+        mau: mauResult.length,
+        activeInPeriod: activeUsersInPeriod.length,
+        avgDailyTimePerUser: avgDailyTime[0]
+          ? Math.round(avgDailyTime[0].avgDailyTimePerUser * 10) / 10
+          : 0,
+      },
+    });
+  } catch (error) {
+    serverErrorMessageRes(res, error);
+  }
+};
+
+// GET /api/statistics/most-used?from=2026-07-01&to=2026-07-31
+const getMostUsedStats = async (req, res) => {
+  try {
+    const { from, to } = req.query;
+    const fromDate = from ? new Date(from) : new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+    const toDate = to ? new Date(to) : new Date();
+    toDate.setHours(23, 59, 59, 999);
+
+    const topScreens = await AnalyticsEvent.aggregate([
+      { $match: { receivedAt: { $gte: fromDate, $lte: toDate } } },
+      { $unwind: "$events" },
+      { $match: { "events.type": "screen_view" } },
+      { $group: { _id: "$events.screen", count: { $sum: 1 } } },
+      { $sort: { count: -1 } },
+      { $limit: 5 },
+      { $project: { screen: "$_id", count: 1, _id: 0 } },
     ]);
 
-    // 5. User-level event statistics
+    const topTargets = await AnalyticsEvent.aggregate([
+      { $match: { receivedAt: { $gte: fromDate, $lte: toDate } } },
+      { $unwind: "$events" },
+      { $match: { "events.type": "tap" } },
+      { $group: { _id: { screen: "$events.screen", target: "$events.target" }, count: { $sum: 1 } } },
+      { $sort: { count: -1 } },
+      { $limit: 5 },
+      { $project: { screen: "$_id.screen", target: "$_id.target", count: 1, _id: 0 } },
+    ]);
+
+    return res.status(200).json({
+      success: true,
+      period: {
+        from: fromDate.toISOString().split("T")[0],
+        to: toDate.toISOString().split("T")[0],
+      },
+      topScreens,
+      topTargets,
+    });
+  } catch (error) {
+    serverErrorMessageRes(res, error);
+  }
+};
+
+// GET /api/statistics/users-events?from=2026-07-01&to=2026-07-31&userId=...&email=...
+const getUserEventsStats = async (req, res) => {
+  try {
+    const { from, to, userId, email } = req.query;
+    const fromDate = from ? new Date(from) : new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+    const toDate = to ? new Date(to) : new Date();
+    toDate.setHours(23, 59, 59, 999);
+
+    const matchStage = {
+      $match: {
+        startTime: { $gte: fromDate, $lte: toDate },
+        duration: { $ne: null },
+      },
+    };
+
+    if (userId) {
+      matchStage.$match.userId = new mongoose.Types.ObjectId(userId);
+    } else if (email) {
+      const foundUser = await User.findOne({ email }).select("_id");
+      if (foundUser) {
+        matchStage.$match.userId = foundUser._id;
+      } else {
+        // If email provided but user not found, return empty lists immediately
+        return res.status(200).json({
+          success: true,
+          period: {
+            from: fromDate.toISOString().split("T")[0],
+            to: toDate.toISOString().split("T")[0],
+          },
+          top5UsersByEvents: [],
+          userEventsStats: [],
+        });
+      }
+    }
+
     const userEventsStats = await Session.aggregate([
       matchStage,
       {
@@ -272,47 +356,7 @@ const getAnalyticsStats = async (req, res) => {
       { $sort: { totalEvents: -1 } }
     ]);
 
-    // Top 5 users with most events
     const top5UsersByEvents = userEventsStats.slice(0, 5);
-
-    // 6. Most visited screens (top 5)
-    const topScreens = await AnalyticsEvent.aggregate([
-      { $match: { receivedAt: { $gte: fromDate, $lte: toDate } } },
-      { $unwind: "$events" },
-      { $match: { "events.type": "screen_view" } },
-      { $group: { _id: "$events.screen", count: { $sum: 1 } } },
-      { $sort: { count: -1 } },
-      { $limit: 5 },
-      { $project: { screen: "$_id", count: 1, _id: 0 } },
-    ]);
-
-    // 7. Most clicked targets (top 5)
-    const topTargets = await AnalyticsEvent.aggregate([
-      { $match: { receivedAt: { $gte: fromDate, $lte: toDate } } },
-      { $unwind: "$events" },
-      { $match: { "events.type": "tap" } },
-      { $group: { _id: { screen: "$events.screen", target: "$events.target" }, count: { $sum: 1 } } },
-      { $sort: { count: -1 } },
-      { $limit: 5 },
-      { $project: { screen: "$_id.screen", target: "$_id.target", count: 1, _id: 0 } },
-    ]);
-
-    // 8. Registered users list (USER role only)
-    const registeredUsers = await User.find({ roleKey: ROLE.USER.key })
-      .select("email profile.name active avatarUrl createdAt")
-      .sort({ createdAt: -1 })
-      .lean();
-
-    // 9. Total custom uploaded avatars count
-    const defaultAvatar = "https://i.pinimg.com/474x/52/17/11/5217111bf01e03621b31bfd2abbdbb6a.jpg?nii=t";
-    const totalUploadedAvatars = await User.countDocuments({
-      roleKey: ROLE.USER.key,
-      avatarUrl: { $ne: defaultAvatar },
-    });
-
-    const activeUsersInPeriod = await Session.distinct("userId", {
-      startTime: { $gte: fromDate, $lte: toDate }
-    });
 
     return res.status(200).json({
       success: true,
@@ -320,30 +364,78 @@ const getAnalyticsStats = async (req, res) => {
         from: fromDate.toISOString().split("T")[0],
         to: toDate.toISOString().split("T")[0],
       },
-      overview: {
-        ...(overview[0] || {
-          totalSessions: 0,
-          totalUsers: 0,
-          avgSessionDuration: 0,
-          avgEventsPerSession: 0,
-          eventBreakdown: { screen_view: 0, tap: 0, scroll: 0, text_input: 0 },
-        }),
-        totalUploadedAvatars,
-      },
-      activeUsers: {
-        dau: dauResult.length,
-        wau: wauResult.length,
-        mau: mauResult.length,
-        activeInPeriod: activeUsersInPeriod.length,
-        avgDailyTimePerUser: avgDailyTime[0]
-          ? Math.round(avgDailyTime[0].avgDailyTimePerUser * 10) / 10
-          : 0,
-      },
-      topScreens,
-      topTargets,
       top5UsersByEvents,
       userEventsStats,
+    });
+  } catch (error) {
+    serverErrorMessageRes(res, error);
+  }
+};
+
+// GET /api/statistics/registered
+const getRegisteredUsersStats = async (req, res) => {
+  try {
+    const registeredUsers = await User.find({ roleKey: ROLE.USER.key })
+      .select("email profile.name active avatarUrl createdAt")
+      .sort({ createdAt: -1 })
+      .lean();
+
+    return res.status(200).json({
+      success: true,
       registeredUsers,
+    });
+  } catch (error) {
+    serverErrorMessageRes(res, error);
+  }
+};
+
+// GET /api/statistics/daily-trend?from=2026-07-01&to=2026-07-31
+const getDailyTrendStats = async (req, res) => {
+  try {
+    const { from, to } = req.query;
+    const fromDate = from ? new Date(from) : new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+    const toDate = to ? new Date(to) : new Date();
+    toDate.setHours(23, 59, 59, 999);
+
+    const matchStage = {
+      $match: {
+        startTime: { $gte: fromDate, $lte: toDate },
+        duration: { $ne: null },
+      },
+    };
+
+    const dailyTrend = await Session.aggregate([
+      matchStage,
+      {
+        $group: {
+          _id: {
+            $dateToString: { format: "%Y-%m-%d", date: "$startTime" },
+          },
+          sessions: { $sum: 1 },
+          activeUsers: { $addToSet: "$userId" },
+          avgDuration: { $avg: "$duration" },
+          avgEvents: { $avg: "$totalEvents" },
+        },
+      },
+      {
+        $project: {
+          _id: 0,
+          date: "$_id",
+          sessions: 1,
+          activeUsers: { $size: "$activeUsers" },
+          avgDuration: { $round: ["$avgDuration", 1] },
+          avgEvents: { $round: ["$avgEvents", 1] },
+        },
+      },
+      { $sort: { date: 1 } },
+    ]);
+
+    return res.status(200).json({
+      success: true,
+      period: {
+        from: fromDate.toISOString().split("T")[0],
+        to: toDate.toISOString().split("T")[0],
+      },
       dailyTrend,
     });
   } catch (error) {
@@ -354,5 +446,9 @@ const getAnalyticsStats = async (req, res) => {
 module.exports = {
   getStatisticByGenderAgeMode,
   getStatisticByUserNumber,
-  getAnalyticsStats,
+  getOverviewStats,
+  getMostUsedStats,
+  getUserEventsStats,
+  getRegisteredUsersStats,
+  getDailyTrendStats,
 };

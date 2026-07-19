@@ -5,7 +5,11 @@ const { ROLE } = require("../../constraints/role");
 const {
   getStatisticByGenderAgeMode,
   getStatisticByUserNumber,
-  getAnalyticsStats,
+  getOverviewStats,
+  getMostUsedStats,
+  getUserEventsStats,
+  getRegisteredUsersStats,
+  getDailyTrendStats,
 } = require("../../controllers/statistic.controller");
 const router = express.Router();
 
@@ -23,12 +27,40 @@ router.route("/active-users").get(
   verifyRoles(ROLE.ADMIN),
   getStatisticByUserNumber,
 );
-router.route("/analytics").get(
+router.route("/overview").get(
   // #swagger.tags = ['Statistic']
-  // #swagger.summary = 'Get advanced analytics statistics (admin only)'
+  // #swagger.summary = 'Get analytics overview statistics (admin only)'
   // #swagger.security = [{ "bearerAuth": [] }]
   verifyRoles(ROLE.ADMIN),
-  getAnalyticsStats,
+  getOverviewStats,
+);
+router.route("/most-used").get(
+  // #swagger.tags = ['Statistic']
+  // #swagger.summary = 'Get analytics most used screens and targets (admin only)'
+  // #swagger.security = [{ "bearerAuth": [] }]
+  verifyRoles(ROLE.ADMIN),
+  getMostUsedStats,
+);
+router.route("/users-events").get(
+  // #swagger.tags = ['Statistic']
+  // #swagger.summary = 'Get analytics user-level events statistics (admin only)'
+  // #swagger.security = [{ "bearerAuth": [] }]
+  verifyRoles(ROLE.ADMIN),
+  getUserEventsStats,
+);
+router.route("/registered").get(
+  // #swagger.tags = ['Statistic']
+  // #swagger.summary = 'Get analytics registered users list (admin only)'
+  // #swagger.security = [{ "bearerAuth": [] }]
+  verifyRoles(ROLE.ADMIN),
+  getRegisteredUsersStats,
+);
+router.route("/daily-trend").get(
+  // #swagger.tags = ['Statistic']
+  // #swagger.summary = 'Get analytics daily session trends (admin only)'
+  // #swagger.security = [{ "bearerAuth": [] }]
+  verifyRoles(ROLE.ADMIN),
+  getDailyTrendStats,
 );
 
 module.exports = router;
