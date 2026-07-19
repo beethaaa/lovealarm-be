@@ -2782,12 +2782,162 @@
         ]
       }
     },
-    "/api/statistics/analytics": {
+    "/api/statistics/overview": {
       "get": {
         "tags": [
           "Statistic"
         ],
-        "summary": "Get advanced analytics statistics (admin only)",
+        "summary": "Get analytics overview statistics (admin only)",
+        "description": "",
+        "parameters": [
+          {
+            "name": "from",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "description": "Unauthorized"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/statistics/most-used": {
+      "get": {
+        "tags": [
+          "Statistic"
+        ],
+        "summary": "Get analytics most used screens and targets (admin only)",
+        "description": "",
+        "parameters": [
+          {
+            "name": "from",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "description": "Unauthorized"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/statistics/users-events": {
+      "get": {
+        "tags": [
+          "Statistic"
+        ],
+        "summary": "Get analytics user-level events statistics (admin only)",
+        "description": "",
+        "parameters": [
+          {
+            "name": "from",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "userId",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "email",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "description": "Unauthorized"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/statistics/registered": {
+      "get": {
+        "tags": [
+          "Statistic"
+        ],
+        "summary": "Get analytics registered users list (admin only)",
+        "description": "",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "description": "Unauthorized"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/statistics/daily-trend": {
+      "get": {
+        "tags": [
+          "Statistic"
+        ],
+        "summary": "Get analytics daily session trends (admin only)",
         "description": "",
         "parameters": [
           {
