@@ -372,6 +372,43 @@ const updateVip = async (req, res) => {
   }
 };
 
+const updateUserStatus = async (req, res) => {
+  try {
+    const userId = req.params?.id;
+    const { active } = req.body;
+
+    if (typeof active !== "boolean") {
+      return res.status(400).json({
+        success: false,
+        message: "active must be a boolean value",
+      });
+    }
+
+    const user = await User.findByIdAndUpdate(
+      userId,
+      { $set: { active } },
+      { new: true }
+    )
+      .select("-password -__v")
+      .lean();
+
+    if (!user) {
+      return res.status(404).json({
+        success: false,
+        message: `Not found user with id ${userId}!`,
+      });
+    }
+
+    res.status(200).json({
+      success: true,
+      message: `User status updated to ${active ? "active" : "inactive"} successfully!`,
+      data: user,
+    });
+  } catch (error) {
+    serverErrorMessageRes(res, error);
+  }
+};
+
 module.exports = {
   getUsers,
   deleteUser,
@@ -383,4 +420,5 @@ module.exports = {
   getCurrentlyLoggedInUser,
   getUserById,
   updateInitialUserProfile,
+  updateUserStatus,
 };
