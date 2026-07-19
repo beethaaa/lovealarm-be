@@ -8,6 +8,7 @@ const CoupleMilestoneSchema = new Schema(
     date: Date,
     nextCelebrate: Date,
     createdBy: mongoose.Types.ObjectId,
+    imageUrl: String,
   },
   { timestamps: true },
 );

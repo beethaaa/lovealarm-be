@@ -2,6 +2,7 @@ const express = require("express");
 const verifyRoles = require("../../middlewares/roleMiddleware");
 const { ROLE } = require("../../constraints/role");
 const { checkRequiredFields } = require("../../middlewares");
+const uploadCloud = require("../../middlewares/cloudinaryStorage");
 const {
   createNewMilestone,
   getAllMilestones,
@@ -24,6 +25,7 @@ router
     // #swagger.summary = 'Create new couple milestone'
     // #swagger.security = [{ "bearerAuth": [] }]
     verifyRoles(ROLE.USER),
+    uploadCloud.single("image"),
     checkRequiredFields("code", "date"),
     createNewMilestone,
   );
@@ -35,6 +37,7 @@ router
     // #swagger.summary = 'Update a couple milestone'
     // #swagger.security = [{ "bearerAuth": [] }]
     verifyRoles(ROLE.USER),
+    uploadCloud.single("image"),
     updateMilestone,
   )
   .delete(

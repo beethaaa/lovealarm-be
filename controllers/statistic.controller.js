@@ -4,6 +4,7 @@ const { serverErrorMessageRes } = require("../helpers/serverErrorMessage");
 const User = require("../models/User");
 const Session = require("../models/Session");
 const AnalyticsEvent = require("../models/AnalyticsEvent");
+const CoupleMilestone = require("../models/CoupleMilestone");
 
 function calculatePercentages(data) {
   const result = {};
@@ -207,6 +208,11 @@ const getOverviewStats = async (req, res) => {
       avatarUrl: { $ne: defaultAvatar },
     });
 
+    const totalSharedMoments = await CoupleMilestone.countDocuments({});
+    const totalMomentImages = await CoupleMilestone.countDocuments({
+      imageUrl: { $exists: true, $ne: null, $ne: "" }
+    });
+
     const activeUsersInPeriod = await Session.distinct("userId", {
       startTime: { $gte: fromDate, $lte: toDate }
     });
@@ -226,6 +232,8 @@ const getOverviewStats = async (req, res) => {
           eventBreakdown: { screen_view: 0, tap: 0, scroll: 0, text_input: 0 },
         }),
         totalUploadedAvatars,
+        totalSharedMoments,
+        totalMomentImages,
       },
       activeUsers: {
         dau: dauResult.length,

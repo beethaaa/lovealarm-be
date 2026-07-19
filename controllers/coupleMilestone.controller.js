@@ -17,13 +17,19 @@ const createNewMilestone = async (req, res) => {
       date = new Date(date);
     }
 
-    await CoupleMilestone.create({
+    const milestoneData = {
       coupleId: couple._id,
       code: code.toUpperCase(),
       date,
       nextCelebrate: addToDate(new Date(date), { years: 1 }),
       createdBy: userId,
-    });
+    };
+
+    if (req.file) {
+      milestoneData.imageUrl = req.file.path;
+    }
+
+    await CoupleMilestone.create(milestoneData);
 
     res
       .status(201)
@@ -77,6 +83,10 @@ const updateMilestone = async (req, res) => {
         updateData[field] = req.body[field];
       }
     });
+
+    if (req.file) {
+      updateData.imageUrl = req.file.path;
+    }
 
     await CoupleMilestone.updateOne(
       { _id: milestoneId },
