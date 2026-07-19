@@ -5,6 +5,7 @@ const { ROLE } = require("../../constraints/role");
 const {
   getStatisticByGenderAgeMode,
   getStatisticByUserNumber,
+  getAnalyticsStats,
 } = require("../../controllers/statistic.controller");
 const router = express.Router();
 
@@ -21,6 +22,13 @@ router.route("/active-users").get(
   // #swagger.security = [{ "bearerAuth": [] }]
   verifyRoles(ROLE.ADMIN),
   getStatisticByUserNumber,
+);
+router.route("/analytics").get(
+  // #swagger.tags = ['Statistic']
+  // #swagger.summary = 'Get advanced analytics statistics (admin only)'
+  // #swagger.security = [{ "bearerAuth": [] }]
+  verifyRoles(ROLE.ADMIN),
+  getAnalyticsStats,
 );
 
 module.exports = router;
