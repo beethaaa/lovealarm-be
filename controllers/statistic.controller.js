@@ -177,7 +177,15 @@ const getOverviewStats = async (req, res) => {
     const weekAgo = new Date(now - 7 * 24 * 60 * 60 * 1000);
     const monthAgo = new Date(now - 30 * 24 * 60 * 60 * 1000);
 
-    const [dauResult, wauResult, mauResult] = await Promise.all([
+    const tenMinutesAgo = new Date(now - 10 * 60 * 1000);
+
+    const [onlineUsersResult, dauResult, wauResult, mauResult] = await Promise.all([
+      Session.distinct("userId", {
+        $or: [
+          { endTime: { $exists: false } },
+          { startTime: { $gte: tenMinutesAgo } }
+        ]
+      }),
       Session.distinct("userId", { startTime: { $gte: dayAgo } }),
       Session.distinct("userId", { startTime: { $gte: weekAgo } }),
       Session.distinct("userId", { startTime: { $gte: monthAgo } }),
@@ -236,6 +244,7 @@ const getOverviewStats = async (req, res) => {
         totalMomentImages,
       },
       activeUsers: {
+        online: onlineUsersResult.length,
         dau: dauResult.length,
         wau: wauResult.length,
         mau: mauResult.length,
